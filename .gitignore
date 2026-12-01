@@ -37,6 +37,12 @@ AGENTS.md
 !models/district_metadata.json
 !models/pipeline_metadata.json
 
+# Allow processed Parquet datasets required by pipeline & inference
+!data/
+!data/processed/
+!data/processed/clean_terai_heatwave.parquet
+!data/processed/terai_features_engineered.parquet
+
 # ==============================================================================
 # Python & Environment
 # ==============================================================================

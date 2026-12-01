@@ -4,7 +4,7 @@ import pandas as pd
 # File Paths
 BASE_DIR = Path(__file__).resolve().parent.parent
 RAW_DATA_PATH = BASE_DIR / "data" / "raw" / "terai_heatwave_raw.csv"
-PROCESSED_DATA_PATH = BASE_DIR / "data" / "processed" / "clean_terai_heatwave.csv"
+PROCESSED_DATA_PATH = BASE_DIR / "data" / "processed" / "clean_terai_heatwave.parquet"
 
 # Column mapping: NASA codes -> Standard names
 COLUMN_MAP = {
@@ -82,7 +82,7 @@ def process_and_save():
     clean_df = clean_terai_data(df)
 
     PROCESSED_DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
-    clean_df.to_csv(PROCESSED_DATA_PATH, index=False, date_format="%Y-%m-%d")
+    clean_df.to_parquet(PROCESSED_DATA_PATH, engine="pyarrow", index=False)
     print(f"Saved {len(clean_df):,} clean records to {PROCESSED_DATA_PATH}")
     return clean_df
 

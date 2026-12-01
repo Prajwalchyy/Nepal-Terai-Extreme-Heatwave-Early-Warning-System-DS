@@ -10,10 +10,9 @@ import pandas as pd
 
 # File Paths
 BASE_DIR = Path(__file__).resolve().parent.parent
-CLEAN_DATA_PATH = BASE_DIR / "data" / "processed" / "clean_terai_heatwave.csv"
-ENGINEERED_CSV_PATH = BASE_DIR / "data" / "processed" / "terai_features_engineered.csv"
+CLEAN_DATA_PATH = BASE_DIR / "data" / "processed" / "clean_terai_heatwave.parquet"
 ENGINEERED_PARQUET_PATH = BASE_DIR / "data" / "processed" / "terai_features_engineered.parquet"
-ENGINEERED_DATA_PATH = ENGINEERED_CSV_PATH  # Backwards compatibility
+ENGINEERED_DATA_PATH = ENGINEERED_PARQUET_PATH  # Backwards compatibility
 
 
 def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -22,12 +21,17 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     climatological, and spatial domains for extreme heatwave forecasting.
 
     Parameters:
-        df (pd.DataFrame): Cleaned input dataframe from clean_terai_heatwave.csv
+        df (pd.DataFrame): Cleaned input dataframe from clean_terai_heatwave.parquet
 
     Returns:
         pd.DataFrame: Fully engineered, leak-free feature matrix (204,582 rows x 65 columns).
     """
     df = df.copy()
+
+    # Normalize categorical identifiers to string before sorting/grouping so Parquet category order never alters sort order
+    for col in ["Province", "District", "Regional_Hub"]:
+        if col in df.columns:
+            df[col] = df[col].astype(str)
 
     # 1. Sort temporally within each district
     df["Date"] = pd.to_datetime(df["Date"])
@@ -211,26 +215,20 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
 
 def process_and_save_features(
     input_path: Path = CLEAN_DATA_PATH,
-    output_csv_path: Path = ENGINEERED_CSV_PATH,
     output_parquet_path: Path = ENGINEERED_PARQUET_PATH
 ) -> pd.DataFrame:
     """
-    Executes the full feature engineering pipeline from raw clean data to exported CSV and Parquet.
+    Executes the full feature engineering pipeline from cleaned Parquet data to exported Parquet.
     """
-    df = pd.read_csv(input_path)
+    df = pd.read_parquet(input_path)
     df_final = engineer_features(df)
 
-    output_csv_path.parent.mkdir(parents=True, exist_ok=True)
+    output_parquet_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # 1. Export Human-Readable CSV
-    df_final.to_csv(output_csv_path, index=False)
-    csv_size_mb = output_csv_path.stat().st_size / (1024 * 1024)
-    print(f"[SUCCESS] Exported CSV     : '{output_csv_path.name}' ({csv_size_mb:.2f} MB)")
-
-    # 2. Export Machine-Optimized Parquet (Schema & Types Preserved)
+    # Export Machine-Optimized Parquet (Schema & Types Preserved)
     df_final.to_parquet(output_parquet_path, engine="pyarrow", index=False)
     parquet_size_mb = output_parquet_path.stat().st_size / (1024 * 1024)
-    print(f"[SUCCESS] Exported Parquet : '{output_parquet_path.name}' ({parquet_size_mb:.2f} MB - {((1 - parquet_size_mb / csv_size_mb) * 100):.1f}% storage saved)")
+    print(f"[SUCCESS] Exported Parquet : '{output_parquet_path.name}' ({parquet_size_mb:.2f} MB)")
 
     print(f"[INFO] Final Matrix Shape  : {df_final.shape[0]:,} rows x {df_final.shape[1]} columns")
     return df_final

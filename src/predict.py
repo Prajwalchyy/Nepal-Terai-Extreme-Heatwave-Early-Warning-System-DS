@@ -51,7 +51,7 @@ REPREDICT_MODEL_PATH = MODELS_DIR / "heatwave_repredict_temp_model.pkl"
 METADATA_PATH = MODELS_DIR / "pipeline_metadata.json"
 DISTRICT_META_PATH = MODELS_DIR / "district_metadata.json"
 DISTRICT_CLIM_PATH = MODELS_DIR / "district_climatology.json"
-CLEAN_DATA_PATH = DATA_DIR / "clean_terai_heatwave.csv"
+CLEAN_DATA_PATH = DATA_DIR / "clean_terai_heatwave.parquet"
 
 if not PREPROCESSING_PATH.exists():
     raise FileNotFoundError(f"Model artifacts not found in {MODELS_DIR}. Run model_train.py first.")
@@ -219,17 +219,17 @@ def fetch_live_weather(district: str) -> Dict[str, Any]:
 def fetch_historical_dataset_lags(district: str, target_date_str: str) -> Dict[str, Any]:
     """
     Offline Lag Extraction Engine:
-    Extracts the exact preceding 14-day historical sequence directly from clean_terai_heatwave.csv.
+    Extracts the exact preceding 14-day historical sequence directly from clean_terai_heatwave.parquet.
     Used for historical scenario analysis or offline fallback with zero hardcoded values.
     """
     if not CLEAN_DATA_PATH.exists():
         raise FileNotFoundError(f"Clean dataset not found at {CLEAN_DATA_PATH}")
 
-    df = pd.read_csv(CLEAN_DATA_PATH, usecols=["Date", "District", "Max_Temp_C", "Min_Temp_C", "Precipitation_mm"])
+    df = pd.read_parquet(CLEAN_DATA_PATH, columns=["Date", "District", "Max_Temp_C", "Min_Temp_C", "Precipitation_mm"])
     df["Date"] = pd.to_datetime(df["Date"])
     t_date = pd.to_datetime(target_date_str)
 
-    dist_hist = df[(df["District"] == district) & (df["Date"] < t_date)].sort_values("Date").tail(14)
+    dist_hist = df[(df["District"].astype(str) == district) & (df["Date"] < t_date)].sort_values("Date").tail(14)
     if len(dist_hist) < 3:
         raise ValueError(f"Insufficient historical data before {target_date_str} for district {district}")
 
@@ -587,7 +587,7 @@ def predict_heatwave(
     Main Production Inference Function.
     - If use_live_api=True (Default): Automatically fetches today's weather and
       exact 14-day atmospheric lags directly from Open-Meteo API. Zero hardcoded lag values!
-    - If use_live_api=False: Extracts historical lags from clean_terai_heatwave.csv for
+    - If use_live_api=False: Extracts historical lags from clean_terai_heatwave.parquet for
       the selected date and applies any custom overrides.
     """
     source_desc = ""
